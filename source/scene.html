@@ -1,0 +1,138 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#05021a;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.js"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(480,854);document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(55,720/1280,0.1,300);
+const M=(c,e=0x000000,ei=0)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:ei,flatShading:true,roughness:.55,metalness:.25});
+const chrome=new THREE.MeshStandardMaterial({color:0xdfe8ff,metalness:.95,roughness:.18,flatShading:true});
+scene.add(new THREE.AmbientLight(0x8899ff,.95));
+const key=new THREE.PointLight(0xffcc88,900,80);key.position.set(6,10,8);scene.add(key);
+const rim=new THREE.PointLight(0xff44cc,700,80);rim.position.set(-8,4,-4);scene.add(rim);
+// nebula backdrop: big gradient sprites
+function glowTex(inner,outer){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,inner);g.addColorStop(1,outer);x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c);}
+const nebCols=[['rgba(255,60,180,.85)','rgba(80,0,120,0)'],['rgba(60,220,255,.8)','rgba(0,40,120,0)'],['rgba(255,170,60,.75)','rgba(120,40,0,0)'],['rgba(150,90,255,.85)','rgba(40,0,100,0)']];
+const nebs=[];
+for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(...nebCols[i%4]),transparent:true,depthWrite:false,opacity:.75}));s.position.set((Math.sin(i*7.3)*26),(Math.cos(i*5.1)*20)-2,-34-(i%4)*6);const sc=26+(i%5)*9;s.scale.set(sc,sc,1);scene.add(s);nebs.push(s);}
+// stars
+{const n=900,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*90;pos[i*3+1]=(Math.random()-.5)*90;pos[i*3+2]=-20-Math.random()*50;}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.16})));}
+// planet with chrome ring
+const planet=new THREE.Group();
+const pball=new THREE.Mesh(new THREE.IcosahedronGeometry(6,2),M(0x7a4fd0,0x331166,.7));planet.add(pball);
+const pring=new THREE.Mesh(new THREE.TorusGeometry(9.2,.22,8,64),chrome);pring.rotation.x=1.25;planet.add(pring);
+const pring2=new THREE.Mesh(new THREE.TorusGeometry(10.4,.1,8,64),M(0xff66cc,0xff2299,1.4));pring2.rotation.x=1.25;planet.add(pring2);
+planet.position.set(-8,10,-30);planet.scale.setScalar(.8);scene.add(planet);
+// floating crystal island (home base)
+function island(x,y,z,s=1){const g=new THREE.Group();
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(3.4,2.2,.9,7),M(0x2a7a8c));top.position.y=0;g.add(top);
+ const under=new THREE.Mesh(new THREE.ConeGeometry(2.2,4.4,7),M(0x4a3a7a));under.rotation.x=Math.PI;under.position.y=-2.6;g.add(under);
+ for(let i=0;i<5;i++){const cr=new THREE.Mesh(new THREE.OctahedronGeometry(.32+((i*37)%10)/22),M(i%2?0x66eeff:0xff77dd,i%2?0x1188aa:0xaa2277,1.2));cr.scale.y=2.4;cr.position.set(Math.sin(i*2.4)*2.4,.8,Math.cos(i*2.4)*2.4);g.add(cr);}
+ g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);return g;}
+const home=island(0,-3.4,0,1.25);
+const isles=[island(-11,2,-14,.8),island(12,5,-18,.95),island(-14,-6,-10,.65),island(14,-4,-12,.7),island(0,13,-24,1.1)];
+// chrome gate rings
+const gate=new THREE.Group();
+for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(3.6-i*.55,.16,10,56),i==1?M(0xff66cc,0xff2299,1.6):chrome);r.position.z=-i*1.6;gate.add(r);}
+gate.position.set(0,1.2,-9);scene.add(gate);
+// sigil circle: ring + spokes + runes (small boxes)
+const sigil=new THREE.Group();
+sigil.add(new THREE.Mesh(new THREE.TorusGeometry(4.4,.09,8,72),M(0x66ffee,0x11ccaa,2)));
+sigil.add(new THREE.Mesh(new THREE.TorusGeometry(3.4,.06,8,72),M(0xffcc66,0xcc8822,2)));
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const rune=new THREE.Mesh(new THREE.BoxGeometry(.28,.7,.1),M(0xffeeaa,0xffbb33,2.2));rune.position.set(Math.cos(a)*3.9,Math.sin(a)*3.9,0);rune.rotation.z=a;sigil.add(rune);
+ const spoke=new THREE.Mesh(new THREE.BoxGeometry(3.3,.07,.07),M(0x66ffee,0x11ccaa,1.6));spoke.position.set(Math.cos(a+0.26)*1.65,Math.sin(a+0.26)*1.65,0);spoke.rotation.z=a+0.26;sigil.add(spoke);}
+sigil.position.set(0,2.5,-13);scene.add(sigil);
+// chrome pyramid + crystal heart
+const pyr=new THREE.Group();
+const pyramid=new THREE.Mesh(new THREE.ConeGeometry(5,7,4),chrome);pyramid.rotation.y=Math.PI/4;pyr.add(pyramid);
+const heart=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),M(0xff5588,0xdd1166,2));heart.scale.y=1.9;heart.position.y=5.6;pyr.add(heart);
+pyr.position.set(0,-1,-16);scene.add(pyr);
+// portal swirl
+const portal=new THREE.Group();
+for(let i=0;i<5;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(4.6-i*.8,.14,8,60),M([0xff66cc,0x66eeff,0xffcc66,0xaa77ff,0xffffff][i],[0xff2299,0x1188aa,0xcc8822,0x6633cc,0x888888][i],1.8));r.position.z=-i*.5;portal.add(r);}
+portal.position.set(0,2,-12);scene.add(portal);
+// star serpent: segment spheres
+const serpent=new THREE.Group();const segs=[];
+for(let i=0;i<16;i++){const s=new THREE.Mesh(new THREE.IcosahedronGeometry(.85-i*.035,1),M(i%2?0x33ccbb:0x7a5fd0,i%2?0x0a7766:0x442299,1));serpent.add(s);segs.push(s);
+ const fin=new THREE.Mesh(new THREE.ConeGeometry(.4,1.1,4),M(0xffcc66,0xcc8822,1.4));fin.position.y=.8;s.add(fin);}
+const eyeM=M(0xffffff,0xffffff,3);
+[-.35,.35].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.14,10,10),eyeM);e.position.set(x,.25,.75);segs[0].add(e);});
+scene.add(serpent);
+// hooded traveller
+const trav=new THREE.Group();
+const cloak=new THREE.Mesh(new THREE.ConeGeometry(1.25,3.1,9),M(0x0f6f7a,0x06333a,.5));cloak.position.y=1.55;trav.add(cloak);
+const trim=new THREE.Mesh(new THREE.TorusGeometry(1.18,.09,8,24),M(0xffcc66,0xcc8822,1.6));trim.rotation.x=Math.PI/2;trim.position.y=.35;trav.add(trim);
+const hood=new THREE.Mesh(new THREE.SphereGeometry(.82,10,9),M(0x12808c,0x06333a,.5));hood.position.y=3.35;hood.scale.y=1.15;trav.add(hood);
+const face=new THREE.Mesh(new THREE.SphereGeometry(.58,10,9),M(0x1a1033));face.position.set(0,3.28,.34);trav.add(face);
+[-.22,.22].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.1,10,10),M(0xaaffee,0x33ffcc,3.5));e.position.set(x,3.38,.88);trav.add(e);});
+const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.2),M(0xff77dd,0xdd2299,2.5));gem.position.set(0,3.95,.55);trav.add(gem);
+const armL=new THREE.Group(),armR=new THREE.Group();
+[armL,armR].forEach((a,i)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,1.7,7),M(0x0f6f7a));m.position.y=-.8;a.add(m);a.position.set(i?1.0:-1.0,2.75,0);trav.add(a);});
+const staff=new THREE.Group();
+const rod=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,4.6,7),chrome);staff.add(rod);
+const orb=new THREE.Mesh(new THREE.OctahedronGeometry(.48),M(0x66eeff,0x1199cc,2.6));orb.scale.y=1.7;orb.position.y=2.6;staff.add(orb);
+const staffRing=new THREE.Mesh(new THREE.TorusGeometry(.75,.06,8,32),M(0xffcc66,0xcc8822,2));staffRing.position.y=2.6;staff.add(staffRing);
+staff.position.set(1.35,2.2,.3);staff.rotation.z=-.12;trav.add(staff);
+const orbLight=new THREE.PointLight(0x66ddff,260,26);orbLight.position.set(1.4,4.9,.6);trav.add(orbLight);
+scene.add(trav);
+// levitating crystals ring around traveller (spell)
+const spellCrys=[];
+for(let i=0;i<9;i++){const c=new THREE.Mesh(new THREE.OctahedronGeometry(.2),M(i%2?0xff77dd:0x66eeff,i%2?0xaa2277:0x1188aa,2));c.scale.y=2.2;scene.add(c);spellCrys.push(c);}
+// title sprite
+function textSprite(txt,size,color){const c=document.createElement('canvas');c.width=1024;c.height=256;const x=c.getContext('2d');x.font=`900 ${size}px Arial`;x.textAlign='center';x.shadowColor=color;x.shadowBlur=34;x.fillStyle='#ffffff';x.fillText(txt,512,150);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,depthTest:false}));s.scale.set(10,2.5,1);s.renderOrder=99;return s;}
+const title=textSprite('ASTRAL AGE',118,'#ff44cc');title.position.set(0,7.6,-2);scene.add(title);
+const sub=textSprite('ONE MINUTE OF STAR MAGIC',52,'#33ccff');sub.scale.set(9.5,2.4,1);sub.position.set(0,5.4,-2);scene.add(sub);
+// shot framings: [camPos, lookAt, fogColor]
+const shots=[
+ [[0,2.2,13],[0,2.4,-4],0x160a3a],
+ [[5.5,3,6],[0,2,-9],0x0a1a3a],
+ [[0,1.4,12],[0,2.6,-10],0x1a0a33],
+ [[-7,5,7],[0,1.5,-8],0x06263a],
+ [[6,4.5,8],[0,2.2,-14],0x2a0f2a],
+ [[0,2.6,11],[0,2.2,-10],0x120a33],
+ [[0,3.5,14],[0,2,-12],0x0a1433],
+ [[0,2.4,15],[0,3,-6],0x241038],
+];
+const ease=t=>t*t*(3-2*t);
+function animate(ms){
+ const t=ms/1000, shot=Math.min(7,Math.floor(t/6)), lt=(t-shot*6)/6;
+ const [cp,la,fog]=shots[shot];
+ scene.fog=new THREE.Fog(fog,26,78);renderer.setClearColor(fog);
+ const drift=Math.sin(lt*Math.PI)*1.6;
+ camera.position.set(cp[0]+drift*.5,cp[1]+Math.sin(lt*Math.PI*2)*.35,cp[2]-lt*1.8);
+ camera.lookAt(la[0],la[1],la[2]);
+ // traveller journey per shot
+ const bob=Math.sin(t*2.1)*.16;
+ const paths=[
+  [0,-1.6,0,0],[0,-.6,-3.5,0],[0,-1.2,-1,0],[-1.5,.8,-4,.5],
+  [2.2,-1.8,-2,-.4],[0,-.4,-4.5,0],[0,-2.2,1,0],[0,-1.4,0,0]];
+ const p=paths[shot];
+ trav.position.set(p[0]+Math.sin(lt*Math.PI)*.8,p[1]+bob+lt*.7,p[2]-lt*1.6);
+ trav.rotation.y=p[3]+Math.sin(t*.8)*.14;
+ armR.rotation.z=-.5-Math.sin(t*1.7)*.45-(shot==3?1.5:0);
+ armL.rotation.z=.5+Math.sin(t*1.7+1)*.4+(shot==3?1.2:0);
+ staff.rotation.y=t*1.4;orb.rotation.y=t*3;gem.rotation.y=t*2.4;
+ gate.visible=(shot==1||shot==7);sigil.visible=(shot==2||shot==7);pyr.visible=(shot==4||shot==7);portal.visible=(shot==5||shot==7);serpent.visible=(shot==6||shot==7);
+ gate.rotation.z=t*.35;gate.children.forEach((r,i)=>r.rotation.z=t*(.4+i*.25)*(i%2?-1:1));
+ sigil.rotation.z=-t*.3;sigil.position.y=2.5+Math.sin(t*1.3)*.5;
+ portal.children.forEach((r,i)=>{r.rotation.z=t*(.6+i*.35)*(i%2?-1:1);});
+ heart.rotation.y=t*1.8;heart.position.y=5.6+Math.sin(t*2)*.35;
+ planet.rotation.y=t*.06;pring.rotation.z=t*.2;
+ home.position.y=-3.4+Math.sin(t*.9)*.22;
+ isles.forEach((g,i)=>g.position.y+=Math.sin(t*.8+i*1.7)*.004);
+ spellCrys.forEach((c,i)=>{const a=t*1.5+i/9*Math.PI*2;const R=shot==2||shot==3?3.6:2.9;
+   c.position.set(trav.position.x+Math.cos(a)*R,trav.position.y+2.6+Math.sin(t*2.4+i)*.55,trav.position.z+Math.sin(a)*R);
+   c.rotation.y=t*2+i;});
+ // serpent swims across in shot 7, loops behind otherwise
+ const sx=shot==6?(-17+lt*34):Math.sin(t*.22)*16;
+ segs.forEach((s,i)=>{s.position.set(sx-i*1.25,3.6+Math.sin(t*2.6-i*.65)*1.15,-15+Math.cos(t*1.4-i*.5)*1.6);s.rotation.y=Math.sin(t*2.6-i*.65)*.4;});
+ title.material.opacity=shot==0?Math.min(1,lt*3):(shot==7?Math.min(1,lt*2.4):0);
+ sub.material.opacity=title.material.opacity*.95;
+ title.position.y=shot==7?8.4:7.6;sub.position.y=shot==7?6.1:5.4;
+ nebs.forEach((s,i)=>s.material.opacity=.6+Math.sin(t*.7+i)*.18);
+ renderer.render(scene,camera);
+ requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script></body></html>
